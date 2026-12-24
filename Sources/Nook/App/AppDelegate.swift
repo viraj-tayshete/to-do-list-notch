@@ -44,7 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func warnUnreadable(_ aside: URL) {
         let alert = NSAlert()
-        alert.messageText = "Job Done couldn't read its data file"
+        alert.messageText = "To Do List couldn't read its data file"
         alert.informativeText = "It was moved aside untouched as \(aside.lastPathComponent). Daily backups are in the Backups folder next to it."
         alert.addButton(withTitle: "Show in Finder")
         alert.addButton(withTitle: "OK")

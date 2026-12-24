@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Builds "Job Done.app" for this Mac's own chip (ad-hoc signed).
+# Builds "To Do List.app" for this Mac's own chip (ad-hoc signed).
 # It is put together in the temp folder: iCloud tags apps on a synced Desktop, and codesign refuses the tags.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-APP="${TMPDIR:-/tmp}/job-done-build/Job Done.app"
+APP="${TMPDIR:-/tmp}/job-done-build/To Do List.app"
 swift build -c release
 BIN="$(swift build -c release --show-bin-path)/Nook"
 

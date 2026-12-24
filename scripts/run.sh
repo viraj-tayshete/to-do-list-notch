@@ -2,4 +2,4 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 scripts/bundle.sh
-open "${TMPDIR:-/tmp}/job-done-build/Job Done.app"
+open "${TMPDIR:-/tmp}/job-done-build/To Do List.app"

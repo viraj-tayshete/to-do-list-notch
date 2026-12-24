@@ -9,7 +9,7 @@ enum DemoMode {
         return args.indices.contains(index + 1) ? args[index + 1] : "open"
     }
 
-    /// `closed`, `strip`, `drop`, `drop-done`, `today`, `week` and `week-insights`: the views of Job Done.
+    /// `closed`, `strip`, `drop`, `drop-done`, `today`, `week` and `week-insights`: the views of To Do List.
     private static let jobDoneScenes = ["closed", "strip", "drop", "drop-done", "today", "week", "week-insights"]
 
     private static func makeJobDoneStore() -> PlannerStore {

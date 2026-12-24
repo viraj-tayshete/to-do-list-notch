@@ -70,11 +70,11 @@ nonisolated enum GlobalAction: String, CaseIterable, Identifiable, Codable {
 
     var title: String {
         switch self {
-        case .toggle: "Open / close Job Done"
+        case .toggle: "Open / close To Do List"
         case .newTask: "New task"
         case .pin: "Pin / unpin the panel"
         case .focus: "Start a focus (pick a task)"
-        case .moveHere: "Move Job Done to the display under the mouse"
+        case .moveHere: "Move To Do List to the display under the mouse"
         }
     }
 

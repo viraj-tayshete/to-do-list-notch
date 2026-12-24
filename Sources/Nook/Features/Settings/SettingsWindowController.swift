@@ -14,7 +14,7 @@ final class SettingsWindowController {
             let host = NSHostingController(rootView: app.inject(into: SettingsView()))
             host.sizingOptions = []
             let window = NSWindow(contentViewController: host)
-            window.title = "Job Done Settings"
+            window.title = "To Do List Settings"
             window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
             window.contentMinSize = SettingsView.minSize
             window.setContentSize(SettingsView.minSize)
@@ -398,7 +398,7 @@ private struct AboutPage: View {
     var body: some View {
         VStack(spacing: 8) {
             Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 72, height: 72)
-            Text("Job Done").font(.title.bold())
+            Text("To Do List").font(.title.bold())
             Text("Version \(version)").foregroundStyle(.secondary)
             Text("A to-do list that lives in the notch.").multilineTextAlignment(.center)
             Text("Built on Nook by Octavio Rocha").font(.callout).foregroundStyle(.secondary)
@@ -406,7 +406,7 @@ private struct AboutPage: View {
                 Button("Nook on GitHub") {
                     if let url = URL(string: "https://github.com/octavio1199/nook") { NSWorkspace.shared.open(url) }
                 }
-                Button("Quit Job Done") { NSApp.terminate(nil) }
+                Button("Quit To Do List") { NSApp.terminate(nil) }
             }
             .padding(.top, 8)
         }
@@ -507,7 +507,7 @@ struct KeyboardPage: View {
             } header: {
                 Text("Anywhere")
             } footer: {
-                Text("These work from any app, even when Job Done is closed.")
+                Text("These work from any app, even when To Do List is closed.")
                     .settingsFootnote()
             }
             Section("While the panel is open") {
@@ -533,7 +533,7 @@ private struct DisplayPicker: View {
     var body: some View {
         @Bindable var settings = settings
         VStack(alignment: .leading, spacing: 4) {
-            Picker("Show Job Done on", selection: $settings.displayChoice) {
+            Picker("Show To Do List on", selection: $settings.displayChoice) {
                 Text(automaticTitle).tag(DisplayChoice.automatic)
                 Text("Main display (menu bar)").tag(DisplayChoice.main)
                 Text("Active display").tag(DisplayChoice.activeDisplay)
@@ -564,10 +564,10 @@ private struct DisplayPicker: View {
     private var footnote: String {
         let shortcut = settings.shortcut(for: .moveHere).symbols
         switch settings.displayChoice {
-        case .activeDisplay: return "Job Done moves to the display you're working on (where you last clicked or switched apps) whenever it's closed."
+        case .activeDisplay: return "To Do List moves to the display you're working on (where you last clicked or switched apps) whenever it's closed."
         case .display(let id) where !screens.items.contains(where: { $0.id == id }):
-            return "That display isn't connected, so Job Done is on the automatic one until it comes back."
-        default: return "Without a notch, Job Done sits at the top center, under the menu bar. \(shortcut) moves it to the display under the mouse."
+            return "That display isn't connected, so To Do List is on the automatic one until it comes back."
+        default: return "Without a notch, To Do List sits at the top center, under the menu bar. \(shortcut) moves it to the display under the mouse."
         }
     }
 }
