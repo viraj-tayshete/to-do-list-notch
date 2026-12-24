@@ -27,16 +27,17 @@ struct TodayView: View {
                     OvalTab("Done \(done.count)", selected: showsDone) { showsDone = true }
                 }
                 list(showsDone ? done : open, now: now)
+                    // On the list, so it stays clear of the add row however tall that grows.
+                    .overlay(alignment: .bottom) {
+                        if let toast = workspace.toaster.toast {
+                            UndoToastView(toast: toast) { workspace.toaster.undo(planner.undoManager) }
+                                .id(toast.id)
+                                .frame(maxWidth: 320)
+                                .padding(.bottom, 4)
+                        }
+                    }
                 DashedLine()
                 AddRow()
-            }
-        }
-        .overlay(alignment: .bottom) {
-            if let toast = workspace.toaster.toast {
-                UndoToastView(toast: toast) { workspace.toaster.undo(planner.undoManager) }
-                    .id(toast.id)
-                    .frame(maxWidth: 320)
-                    .padding(.bottom, 56)
             }
         }
         .onAppear { workspace.toaster.observe(planner.undoManager) }
@@ -206,7 +207,10 @@ extension Date {
 
 // MARK: - Add row
 
-/// [ What needs doing? ] [ 20 min ] [ by Today 5:40 pm ] ( Add )
+/// [ What needs doing?                            ]
+/// [ 20 min ] [ by Today 5:40 pm ]          ( Add )
+///
+/// The text has the full width and grows to three lines before it scrolls.
 private struct AddRow: View {
     private enum Field { case title, length, finish }
 
@@ -223,36 +227,43 @@ private struct AddRow: View {
         TimelineView(.periodic(from: .now, by: 5)) { context in
             let now = context.date
             let preview = workspace.quickAdd.preview(now: now)
-            HStack(spacing: 6) {
-                TextField("", text: $workspace.quickAdd.title, prompt: Text("What needs doing?").foregroundStyle(Color.inkSoft))
+            VStack(spacing: 8) {
+                TextField("", text: $workspace.quickAdd.title, prompt: Text("What needs doing?").foregroundStyle(Color.inkSoft), axis: .vertical)
+                    .lineLimit(1...3)
                     .focused($field, equals: .title)
                     .font(PaperType.body)
-                    .modifier(FieldBox(active: field == .title))
+                    .padding(.vertical, 10)
+                    .modifier(FieldBox(active: field == .title, height: nil))
+                    // The padding around the text is part of the box: clicking it starts typing too.
+                    .onTapGesture { field = .title }
                     .accessibilityLabel("What needs doing?")
-                HStack(spacing: 2) {
-                    small($lengthText, .length, value: Self.lengthText(preview.estimateMinutes ?? 0), label: "How long")
-                    menu("How long") {
-                        ForEach(QuickAdd.presets, id: \.self) { minutes in
-                            Button(Self.lengthText(minutes)) { setLength(minutes) }
+                HStack(spacing: 6) {
+                    HStack(spacing: 2) {
+                        small($lengthText, .length, value: Self.lengthText(preview.estimateMinutes ?? 0), label: "How long")
+                        menu("How long") {
+                            ForEach(QuickAdd.presets, id: \.self) { minutes in
+                                Button(Self.lengthText(minutes)) { setLength(minutes) }
+                            }
                         }
                     }
-                }
-                .modifier(FieldBox(active: field == .length))
-                .frame(width: 78)
-                HStack(spacing: 3) {
-                    Text("by").foregroundStyle(Color.inkSoft)
-                    small($finishText, .finish, value: (preview.due ?? now).finishText(now: now), label: "Finish by")
-                    menu("Finish on") {
-                        ForEach(0..<7, id: \.self) { offset in
-                            let day = Calendar.current.date(byAdding: .day, value: offset, to: now) ?? now
-                            Button(day.dayText(now: now)) { workspace.quickAdd.finish = TaskActions.finish(of: preview, on: day, now: now) }
+                    .modifier(FieldBox(active: field == .length))
+                    .frame(width: 78)
+                    HStack(spacing: 3) {
+                        Text("by").foregroundStyle(Color.inkSoft)
+                        small($finishText, .finish, value: (preview.due ?? now).finishText(now: now), label: "Finish by")
+                        menu("Finish on") {
+                            ForEach(0..<7, id: \.self) { offset in
+                                let day = Calendar.current.date(byAdding: .day, value: offset, to: now) ?? now
+                                Button(day.dayText(now: now)) { workspace.quickAdd.finish = TaskActions.finish(of: preview, on: day, now: now) }
+                            }
                         }
                     }
+                    .font(PaperType.small)
+                    .modifier(FieldBox(active: field == .finish))
+                    .frame(width: 158)
+                    Spacer(minLength: 0)
+                    InkButton(workspace.quickAdd.editing == nil ? "Add" : "Save", action: submit)
                 }
-                .font(PaperType.small)
-                .modifier(FieldBox(active: field == .finish))
-                .frame(width: 158)
-                InkButton(workspace.quickAdd.editing == nil ? "Add" : "Save", action: submit)
             }
             .textFieldStyle(.plain)
             .foregroundStyle(Color.ink)
@@ -331,11 +342,13 @@ private struct AddRow: View {
 
 private struct FieldBox: ViewModifier {
     let active: Bool
+    /// nil: as tall as its text.
+    var height: CGFloat? = 28
 
     func body(content: Content) -> some View {
         content
             .padding(.horizontal, 9)
-            .frame(height: 28)
+            .frame(height: height)
             .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.ink.opacity(active ? 1 : 0.22), lineWidth: 1))
             .contentShape(Rectangle())
     }
