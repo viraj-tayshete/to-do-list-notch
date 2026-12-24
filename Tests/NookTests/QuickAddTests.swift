@@ -27,14 +27,15 @@ import Testing
         #expect(make(row).due == date("2026-03-10T15:45:00Z"))
     }
 
-    @Test func aChosenFinishTimeWinsUntilHowLongChanges() {
+    @Test func aChosenFinishTimeWins() {
         var row = QuickAdd()
         row.title = "Prep slides"
-        row.finish = date("2026-03-11T09:00:00Z")
+        row.setFinish(date("2026-03-11T09:00:00Z"), calendar: calendar)
         #expect(make(row).due == date("2026-03-11T09:00:00Z"))
         #expect(make(row).estimateMinutes == 20)
         row.setMinutes(30)
-        #expect(make(row).due == date("2026-03-10T15:30:00Z"))
+        #expect(make(row).due == date("2026-03-11T09:00:00Z"))
+        #expect(make(row).estimateMinutes == 30)
     }
 
     @Test func typedShortcutsStillWork() {
@@ -65,8 +66,15 @@ import Testing
         #expect(QuickAdd.minutes(from: "") == nil)
     }
 
+    /// The finish time after typing `text`, nil when it was not understood.
+    private func typed(_ text: String) -> Date? {
+        var row = QuickAdd()
+        row.typeFinish(text, now: now, calendar: calendar)
+        return row == QuickAdd() ? nil : row.preview(now: now, calendar: calendar).due
+    }
+
     @Test func finishCanBeTyped() {
-        func finish(_ text: String) -> Date? { QuickAdd().finish(from: text, now: now, calendar: calendar) }
+        func finish(_ text: String) -> Date? { typed(text) }
         #expect(finish("5:40 pm") == date("2026-03-10T17:40:00Z"))
         #expect(finish("tomorrow 9am") == date("2026-03-11T09:00:00Z"))
         // Without am or pm it means the next time the clock reads that.
@@ -76,6 +84,27 @@ import Testing
         // Only a day: keeps the time the row already shows.
         #expect(finish("tomorrow") == date("2026-03-11T15:20:00Z"))
         #expect(finish("whenever") == nil)
+    }
+
+    @Test func aHalfTypedOrDottedTimeIsStillUnderstood() {
+        func finish(_ text: String) -> Date? { typed(text) }
+        #expect(finish("5:40 p") == date("2026-03-10T17:40:00Z"))
+        #expect(finish("5.40 pm") == date("2026-03-10T17:40:00Z"))
+        #expect(finish("5.40") == date("2026-03-10T17:40:00Z"))
+        #expect(finish("9a") == date("2026-03-11T09:00:00Z"))
+    }
+
+    @Test func theFieldsOwnTextReadsBackAsTheSameTime() {
+        let start = Date()
+        for days in [0, 1, 3, 10] {
+            let day = Calendar.current.date(byAdding: .day, value: days, to: start)!
+            let due = Calendar.current.date(bySettingHour: 23, minute: 59, second: 0, of: day)!
+            guard due > start else { continue }
+var row = QuickAdd()
+            row.setDay(day, now: start)
+            row.typeFinish(due.clockText, now: start)
+            #expect(row.finish == due, "\(due.clockText)")
+        }
     }
 
     @Test func emptyRowAddsNothing() {

@@ -31,10 +31,16 @@ enum TaskActions {
         planner.update(task)
     }
 
+    /// When a day is picked late at night without a time: the end of its working day, not the middle of its night.
+    static let eveningHour = 18
+
     /// The task's finish time on another day: same time of day, or now + how long once that has passed.
     static func finish(of task: TaskItem, on day: Date, now: Date = Date(), calendar: Calendar = .current) -> Date {
         let fallback = now.addingTimeInterval(TimeInterval((task.estimateMinutes ?? QuickAdd.defaultMinutes) * 60))
-        let time = calendar.dateComponents([.hour, .minute], from: task.hasTime ? task.due ?? fallback : fallback)
+        var time = calendar.dateComponents([.hour, .minute], from: task.hasTime ? task.due ?? fallback : fallback)
+        if !task.hasTime, !calendar.isDate(day, inSameDayAs: now), !(6..<22).contains(time.hour ?? 0) {
+            time = DateComponents(hour: eveningHour, minute: 0)
+        }
         let moved = calendar.date(bySettingHour: time.hour ?? 0, minute: time.minute ?? 0, second: 0, of: day) ?? fallback
         return moved > now ? moved : fallback
     }

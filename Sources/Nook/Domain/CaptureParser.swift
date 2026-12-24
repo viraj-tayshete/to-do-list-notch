@@ -166,7 +166,10 @@ nonisolated enum CaptureParser {
                let hText = c[1], var h = Int(hText), let suffix = c[3]?.lowercased() {
                 h = h % 12 + (suffix == "pm" ? 12 : 0)
                 time = (h, Int(c[2] ?? "") ?? 0)
-            } else if let c = take("\(lead)\(b)([01]?\\d|2[0-3]):([0-5]\\d)\(e)", from: &s), let h = Int(c[1] ?? "") {
+            } else if let c = take("\(lead)\(b)([01]?\\d|2[0-3]):([0-5]\\d)\(e)", from: &s), let raw = c[1], var h = Int(raw) {
+                // "3:30" is the afternoon; "03:30" and "às 3:30" are 24-hour times.
+                let is24h = raw.hasPrefix("0") || c[0]?.lowercased().contains("s") == true
+                if (1..<6).contains(h), !is24h { h += 12 }
                 time = (h, Int(c[2] ?? "") ?? 0)
             } else if let c = take("\(lead)\(b)([01]?\\d|2[0-3])h(?:([0-5]\\d))?\(e)", from: &s), let h = Int(c[1] ?? "") {
                 time = (h, Int(c[2] ?? "") ?? 0)

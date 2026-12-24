@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Add row
+- **Day and finish time are separate** (20 min · Today · by 1:00 pm). Changing the day keeps the time, and changing the time or how long keeps the day.
+- **Every hour is on offer**: the finish-by menu has the next hour in quarters, then Morning, Afternoon, Evening and Night in half hours. Before, it stopped three hours from now, so past midnight it only had am times.
+- The day menu shows dates and reaches two weeks ahead.
+- **am or pm**: a typed "1" or "1:30" is never between 1 and 6 at night unless you write "am". The field shows what it understood while you type.
+- A day picked late at night without a time is due at 6 pm, not in the middle of that night.
+- A draft left open past its time no longer adds a task that is already late.
+- Adding to another day says where the task went, with Undo.
+
 ## 0.3.0 (2026-10-23)
 
 ### Focus

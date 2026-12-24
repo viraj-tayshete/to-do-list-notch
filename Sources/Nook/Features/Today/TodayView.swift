@@ -203,12 +203,19 @@ extension Date {
         default: formatted(.dateTime.day().month(.abbreviated))
         }
     }
+
+    /// "Today, Fri 25 Dec": past midnight "today" and "tomorrow" alone are easy to mix up.
+    func dayMenuText(now: Date) -> String {
+        let date = "\(formatted(.dateTime.weekday(.abbreviated))) \(formatted(.dateTime.day().month(.abbreviated)))"
+        let name = dayText(now: now)
+        return name == "Today" || name == "Tomorrow" ? "\(name), \(date)" : date
+    }
 }
 
 // MARK: - Add row
 
 /// [ What needs doing?                            ]
-/// [ 20 min ] [ by Today 5:40 pm ]          ( Add )
+/// [ 20 min ] [ Today ] [ by 5:40 pm ]      ( Add )
 ///
 /// The text has the full width and grows to three lines before it scrolls.
 private struct AddRow: View {
@@ -218,7 +225,7 @@ private struct AddRow: View {
     @Environment(NotchInteraction.self) private var notch
     @Environment(WorkspaceState.self) private var workspace
     @FocusState private var field: Field?
-    /// What is being typed into the small fields; empty shows the filled-in value.
+    /// The text of the small field being edited. It starts as the filled-in value, selected, so typing replaces it.
     @LocalState private var lengthText = ""
     @LocalState private var finishText = ""
 
@@ -227,6 +234,7 @@ private struct AddRow: View {
         TimelineView(.periodic(from: .now, by: 5)) { context in
             let now = context.date
             let preview = workspace.quickAdd.preview(now: now)
+            let due = preview.due ?? now
             VStack(spacing: 8) {
                 TextField("", text: $workspace.quickAdd.title, prompt: Text("What needs doing?").foregroundStyle(Color.inkSoft), axis: .vertical)
                     .lineLimit(1...3)
@@ -239,7 +247,7 @@ private struct AddRow: View {
                     .accessibilityLabel("What needs doing?")
                 HStack(spacing: 6) {
                     HStack(spacing: 2) {
-                        small($lengthText, .length, value: Self.lengthText(preview.estimateMinutes ?? 0), label: "How long")
+                        small(typedLength, .length, value: Self.lengthText(preview.estimateMinutes ?? 0), label: "How long")
                         menu("How long") {
                             ForEach(QuickAdd.presets, id: \.self) { minutes in
                                 Button(Self.lengthText(minutes)) { setLength(minutes) }
@@ -248,19 +256,19 @@ private struct AddRow: View {
                     }
                     .modifier(FieldBox(active: field == .length))
                     .frame(width: 78)
+                    dayMenu(due, now: now)
                     HStack(spacing: 3) {
                         Text("by").foregroundStyle(Color.inkSoft)
-                        small($finishText, .finish, value: (preview.due ?? now).finishText(now: now), label: "Finish by")
-                        menu("Finish on") {
-                            ForEach(0..<7, id: \.self) { offset in
-                                let day = Calendar.current.date(byAdding: .day, value: offset, to: now) ?? now
-                                Button(day.dayText(now: now)) { workspace.quickAdd.finish = TaskActions.finish(of: preview, on: day, now: now) }
-                            }
+                        small(typedFinish, .finish, value: due.clockText, label: "Finish by")
+                        // What a half-typed "1" stands for.
+                        if field == .finish, finishText.count < 6, finishText != due.clockText {
+                            Text(due.clockText).monospacedDigit().foregroundStyle(Color.inkSoft).fixedSize()
                         }
+                        menu("Finish at") { finishItems(preview, due: due, now: now) }
                     }
                     .font(PaperType.small)
                     .modifier(FieldBox(active: field == .finish))
-                    .frame(width: 158)
+                    .frame(width: 128)
                     Spacer(minLength: 0)
                     InkButton(workspace.quickAdd.editing == nil ? "Add" : "Save", action: submit)
                 }
@@ -269,11 +277,9 @@ private struct AddRow: View {
             .foregroundStyle(Color.ink)
         }
         .onSubmit(submit)
-        .onChange(of: lengthText) { if let minutes = QuickAdd.minutes(from: lengthText) { workspace.quickAdd.setMinutes(minutes) } }
-        .onChange(of: finishText) { if let finish = workspace.quickAdd.finish(from: finishText) { workspace.quickAdd.finish = finish } }
         .onChange(of: field) {
-            lengthText = ""
-            finishText = ""
+            fillFields()
+            if field == .length || field == .finish { selectAll() }
             updateTyping()
         }
         .onChange(of: workspace.quickAdd) { updateTyping() }
@@ -287,14 +293,68 @@ private struct AddRow: View {
     }
 
     private func small(_ text: Binding<String>, _ id: Field, value: String, label: String) -> some View {
-        // The filled-in value is a real value, so it reads as ink rather than as a grey placeholder.
+        // Until it is clicked the value is drawn behind the field, where it can follow the clock.
         TextField("", text: text)
             .focused($field, equals: id)
-            .background(alignment: .leading) { if text.wrappedValue.isEmpty { Text(value).lineLimit(1).fixedSize() } }
+            .background(alignment: .leading) { if field != id { Text(value).lineLimit(1).fixedSize() } }
             .font(PaperType.small)
             .monospacedDigit()
             .accessibilityLabel(label)
             .accessibilityValue(value)
+    }
+
+    /// Which day. The whole box opens the menu.
+    private func dayMenu(_ due: Date, now: Date) -> some View {
+        Menu {
+            ForEach(0..<7, id: \.self) { dayButton($0, now: now) }
+            Menu("Next week") {
+                ForEach(7..<14, id: \.self) { dayButton($0, now: now) }
+            }
+        } label: {
+            HStack(spacing: 3) {
+                Text(due.dayText(now: now)).lineLimit(1)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.down").foregroundStyle(Color.inkSoft)
+            }
+            .font(PaperType.small)
+            .modifier(FieldBox(active: false))
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .frame(width: 100)
+        .accessibilityLabel("Day")
+        .accessibilityValue(due.dayText(now: now))
+    }
+
+    private func dayButton(_ offset: Int, now: Date) -> some View {
+        let day = Calendar.current.date(byAdding: .day, value: offset, to: now) ?? now
+        return Button(day.dayMenuText(now: now)) {
+            workspace.quickAdd.setDay(day)
+            fillFields()
+        }
+    }
+
+    /// The next hour in quarters when the day is today, then the rest of the shown day.
+    @ViewBuilder
+    private func finishItems(_ preview: TaskItem, due: Date, now: Date) -> some View {
+        if workspace.quickAdd.day == nil || Calendar.current.isDate(due, inSameDayAs: now) {
+            Button("In \(Self.lengthText(preview.estimateMinutes ?? QuickAdd.defaultMinutes))") {
+                workspace.quickAdd.followClock()
+                fillFields()
+            }
+            ForEach(QuickAdd.soon(after: now), id: \.self) { time in
+                Button(Calendar.current.isDate(time, inSameDayAs: due) ? time.clockText : time.finishText(now: now)) { setFinish(time) }
+            }
+            Divider()
+        }
+        ForEach(QuickAdd.dayParts(on: due, after: now)) { part in
+            Menu("\(part.title)  (\(part.times[0].clockText) – \(part.times[part.times.count - 1].clockText))") {
+                ForEach(part.times, id: \.self) { time in
+                    Button(time.clockText) { setFinish(time) }
+                }
+            }
+        }
     }
 
     private func menu<Items: View>(_ label: String, @ViewBuilder items: () -> Items) -> some View {
@@ -315,17 +375,62 @@ private struct AddRow: View {
         return minutes % 60 == 0 ? "\(minutes / 60) h" : "\(minutes / 60) h \(minutes % 60)"
     }
 
+    // Only the user's typing goes through these; filling the field in does not count as choosing a time.
+    private var typedLength: Binding<String> {
+        Binding { lengthText } set: { text in
+            guard text != lengthText else { return }
+            lengthText = text
+            if let minutes = QuickAdd.minutes(from: text) { workspace.quickAdd.setMinutes(minutes) }
+        }
+    }
+
+    private var typedFinish: Binding<String> {
+        Binding { finishText } set: { text in
+            guard text != finishText else { return }
+            finishText = text
+            workspace.quickAdd.typeFinish(text)
+        }
+    }
+
     private func setLength(_ minutes: Int) {
-        lengthText = ""
         workspace.quickAdd.setMinutes(minutes)
+        fillFields()
+    }
+
+    private func setFinish(_ date: Date) {
+        workspace.quickAdd.setFinish(date)
+        fillFields()
+    }
+
+    /// The field being edited holds its value as text; the other one is empty and shows it from behind.
+    private func fillFields() {
+        let now = Date()
+        let preview = workspace.quickAdd.preview(now: now)
+        lengthText = field == .length ? Self.lengthText(preview.estimateMinutes ?? 0) : ""
+        finishText = field == .finish ? (preview.due ?? now).clockText : ""
+    }
+
+    private func selectAll() {
+        // Default mode only: a click is still being tracked in another mode, and letting go would drop the selection.
+        RunLoop.main.perform(inModes: [.default]) {
+            MainActor.assumeIsolated {
+                for case let panel as NotchPanel in NSApp.windows { (panel.firstResponder as? NSTextView)?.selectAll(nil) }
+            }
+        }
     }
 
     private func submit() {
+        let now = Date()
+        let task = workspace.quickAdd.preview(now: now)
         var added = false
         withAnimation(Motion.navigate) { added = workspace.quickAdd.submit(to: planner) }
         if added {
             lengthText = ""
             finishText = ""
+            // It goes to another day's list, so say where.
+            if let due = task.due, due > now, !Calendar.current.isDate(due, inSameDayAs: now) {
+                workspace.toaster.show("\(due.finishText(now: now)):", task.title, symbol: "calendar")
+            }
         }
         focusTitle()
     }
