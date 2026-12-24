@@ -2,7 +2,7 @@
 import AppKit
 
 struct NotchLayout {
-    static let switcherSpace: CGFloat = 52
+    static let switcherSpace: CGFloat = 0
     static let wingWidth: CGFloat = 78
     /// Used while focusing on a task, so its title fits in the left wing.
     static let labeledWingWidth: CGFloat = 170
@@ -11,6 +11,8 @@ struct NotchLayout {
     var closedWings: CGFloat = 0
     /// The peek carries action pills (task check-in), so it is wider than a plain notification.
     var peekHasActions = false
+    /// Set while the peek is a late task's drop: wide enough for this title.
+    var dropTitleWidth: CGFloat?
 
     func size(for state: NotchState) -> CGSize {
         let notch = geometry.notchSize
@@ -18,6 +20,10 @@ struct NotchLayout {
         case .closed:
             return CGSize(width: notch.width + closedWings * 2, height: notch.height)
         case .peek:
+            if let dropTitleWidth {
+                let fitting = dropTitleWidth + DropView.titleInset
+                return CGSize(width: min(max(notch.width * 1.3, fitting), notch.width * 1.9).rounded(), height: notch.height + DropView.height)
+            }
             let width = peekHasActions ? max(notch.width + 340, 560) : max(notch.width + 200, 420)
             return CGSize(width: width, height: notch.height + 56)
         case .open:
@@ -28,7 +34,7 @@ struct NotchLayout {
     func radii(for state: NotchState) -> (top: CGFloat, bottom: CGFloat) {
         switch state {
         case .closed: (6, 10)
-        case .peek: (9, 20)
+        case .peek: dropTitleWidth == nil ? (9, 20) : (9, 26)
         case .open: (12, 30)
         }
     }

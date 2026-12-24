@@ -23,6 +23,22 @@ enum TaskActions {
         withAnimation(Motion.navigate) { planner.update(updated) }
     }
 
+    /// "+10 min": the finish time becomes now + `minutes`, which re-arms the drop.
+    static func postpone(_ id: TaskItem.ID, minutes: Int, in planner: PlannerStore, now: Date = Date()) {
+        guard var task = planner.task(id), task.isOpen else { return }
+        task.due = now.addingTimeInterval(TimeInterval(minutes * 60))
+        task.hasTime = true
+        planner.update(task)
+    }
+
+    /// The task's finish time on another day: same time of day, or now + how long once that has passed.
+    static func finish(of task: TaskItem, on day: Date, now: Date = Date(), calendar: Calendar = .current) -> Date {
+        let fallback = now.addingTimeInterval(TimeInterval((task.estimateMinutes ?? QuickAdd.defaultMinutes) * 60))
+        let time = calendar.dateComponents([.hour, .minute], from: task.hasTime ? task.due ?? fallback : fallback)
+        let moved = calendar.date(bySettingHour: time.hour ?? 0, minute: time.minute ?? 0, second: 0, of: day) ?? fallback
+        return moved > now ? moved : fallback
+    }
+
     static func setPriority(_ task: TaskItem, _ priority: TaskItem.Priority, in planner: PlannerStore) {
         var updated = task
         updated.priority = priority

@@ -9,12 +9,16 @@ final class NotchPanelController {
     private let activeDisplay = ActiveDisplayTracker()
     /// The app that was frontmost when the panel became key, so focus can go back to it.
     private var previousApp: NSRunningApplication?
+    /// The last other app to lose focus: what a click on the Dock icon took it from.
+    private var lastOtherApp: NSRunningApplication?
 
     init(app: AppDependencies) {
         self.app = app
         panel = NotchPanel(rootView: app.inject(into: NotchRootView()))
         panel.setFrame(app.notch.geometry.panelFrame, display: true)
         panel.undoProvider = { [planner = app.planner] in planner.undoManager }
+        // Pictures are rendered off screen.
+        if ProcessInfo.processInfo.arguments.contains("--snapshot") { panel.setFrameOrigin(NSPoint(x: -20_000, y: -20_000)) }
         panel.orderFrontRegardless()
 
         notch.onStateChange = { [weak self] state in self?.stateChanged(to: state) }
@@ -53,14 +57,23 @@ final class NotchPanelController {
                 self.notch.menuDidEndTracking()
             }
         }
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didDeactivateApplicationNotification, object: nil, queue: .main) { [weak self] note in
+            guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+                  app.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return }
+            MainActor.assumeIsolated { self?.lastOtherApp = app }
+        }
         installEventMonitors()
         updateMouseCapture()
     }
 
     /// Renders the panel's own view hierarchy to a PNG (no Screen Recording permission needed).
     func snapshot(to url: URL) {
-        guard let view = panel.contentView,
-              let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+        guard let view = panel.contentView else { return }
+        // Always 2x, whatever display the panel is (or isn't) on.
+        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(view.bounds.width * 2), pixelsHigh: Int(view.bounds.height * 2),
+                                         bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                         colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return }
+        rep.size = view.bounds.size
         view.cacheDisplay(in: view.bounds, to: rep)
         try? rep.representation(using: .png, properties: [:])?.write(to: url)
     }
@@ -90,13 +103,16 @@ final class NotchPanelController {
         }
     }
 
-    /// Hands keyboard focus back to the app that had it. Skipped when Nook itself is frontmost
-    /// (e.g. its Settings window just opened) or the user already moved on to another app.
+    /// Hands keyboard focus back to the app that had it. Skipped when the Settings window is showing or the user already moved on to another app.
     private static func restoreFocus(to previous: NSRunningApplication?) {
         guard let previous, !previous.isTerminated else { return }
-        guard let current = NSWorkspace.shared.frontmostApplication,
-              current.processIdentifier == previous.processIdentifier,
-              current.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return }
+        guard let current = NSWorkspace.shared.frontmostApplication else { return }
+        if current.processIdentifier == ProcessInfo.processInfo.processIdentifier {
+            // Opened from the Dock. A click elsewhere is already activating what it hit.
+            guard NSEvent.pressedMouseButtons == 0, !NSApp.windows.contains(where: { $0.isVisible && $0.styleMask.contains(.titled) }) else { return }
+        } else if current.processIdentifier != previous.processIdentifier {
+            return
+        }
         previous.activate(options: [])
     }
 
@@ -104,7 +120,7 @@ final class NotchPanelController {
     private func becomeKey() {
         if !panel.isKeyWindow {
             let front = NSWorkspace.shared.frontmostApplication
-            if front?.processIdentifier != ProcessInfo.processInfo.processIdentifier { previousApp = front }
+            previousApp = front?.processIdentifier == ProcessInfo.processInfo.processIdentifier ? lastOtherApp : front
         }
         panel.makeKeyAndOrderFront(nil)
     }

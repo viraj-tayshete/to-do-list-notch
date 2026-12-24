@@ -69,10 +69,10 @@ struct UndoToastView: View {
             Button(action: onUndo) {
                 Text("Undo")
                     .font(Typography.caption.weight(.semibold))
-                    .foregroundStyle(Color.accent)
+                    .foregroundStyle(Color.white)
                     .padding(.horizontal, 7)
                     .padding(.vertical, 2)
-                    .background(Capsule().fill(Color.accent.opacity(hovering ? 0.22 : 0.12)))
+                    .background(Capsule().fill(Color.white.opacity(hovering ? 0.28 : 0.18)))
                     .contentShape(Capsule())
             }
             .buttonStyle(.plain)
@@ -85,7 +85,7 @@ struct UndoToastView: View {
         .padding(.vertical, 5)
         .background(
             RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(Color.surfaceRaised)
+                .fill(Color.ink)
                 .shadow(color: .black.opacity(0.35), radius: 6, y: 2)
         )
         .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Color.hairline))

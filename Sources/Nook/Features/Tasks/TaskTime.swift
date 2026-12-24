@@ -20,6 +20,13 @@ nonisolated enum TaskTime {
 }
 
 nonisolated extension TaskTime {
+    /// "12m late", "1h 05m late", "2d late".
+    static func late(_ interval: TimeInterval) -> String {
+        if interval < minimum { return "just now" }
+        let days = Int(interval / 86_400)
+        return days > 0 ? "\(days)d late" : "\(text((interval / 60).rounded(.down) * 60)) late"
+    }
+
     /// An estimate in minutes: `25m`, `1h`, `1h30`, `2h05`.
     static func estimateText(_ minutes: Int) -> String {
         let h = minutes / 60, m = minutes % 60

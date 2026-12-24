@@ -2,4 +2,4 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 scripts/bundle.sh
-open build/Nook.app
+open "${TMPDIR:-/tmp}/job-done-build/Job Done.app"

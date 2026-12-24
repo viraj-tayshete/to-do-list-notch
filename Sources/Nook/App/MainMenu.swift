@@ -1,6 +1,6 @@
 import AppKit
 
-/// Accessory apps show no menu bar, but key equivalents like ⌘C / ⌘V / ⌘Z are still
+/// Key equivalents like ⌘C / ⌘V / ⌘Z are
 /// routed through `NSApp.mainMenu`. Without an Edit menu, text views never receive them.
 enum MainMenu {
     static func install() {
@@ -8,7 +8,7 @@ enum MainMenu {
 
         let appItem = NSMenuItem()
         let appMenu = NSMenu()
-        appMenu.addItem(withTitle: "Quit Nook", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(withTitle: "Quit Job Done", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu
         main.addItem(appItem)
 

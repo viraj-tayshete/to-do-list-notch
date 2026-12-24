@@ -79,6 +79,14 @@ final class AppSettings {
         }
     }
 
+    /// On from the first run, once: turning it off later sticks. Only for the installed copy, so a
+    /// build folder never ends up in Login Items.
+    func launchAtLoginOnFirstRun() {
+        guard Bundle.main.bundlePath.hasPrefix("/Applications/"), !defaults.bool(forKey: "didSetLaunchAtLogin") else { return }
+        defaults.set(true, forKey: "didSetLaunchAtLogin")
+        launchAtLogin = true
+    }
+
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         openMode = OpenMode(rawValue: defaults.string(forKey: "openMode") ?? "") ?? .hover
@@ -89,8 +97,8 @@ final class AppSettings {
         focusPresetID = defaults.string(forKey: "focusPresetID") ?? "classic"
         autoStartBreaks = defaults.object(forKey: "autoStartBreaks") as? Bool ?? true
         eventAlertMinutes = defaults.object(forKey: "eventAlertMinutes") as? Int ?? 5
-        systemNotifications = SystemNotificationPolicy(rawValue: defaults.string(forKey: "systemNotifications") ?? "") ?? .whenAway
-        showsAgenda = defaults.object(forKey: "showsAgenda") as? Bool ?? true
+        systemNotifications = SystemNotificationPolicy(rawValue: defaults.string(forKey: "systemNotifications") ?? "") ?? .off
+        showsAgenda = defaults.object(forKey: "showsAgenda") as? Bool ?? false
         let start = defaults.object(forKey: "workdayStart") as? Int ?? 9 * 60
         let end = defaults.object(forKey: "workdayEnd") as? Int ?? 18 * 60
         let valid = (0..<1440).contains(start) && (1...1440).contains(end) && start < end

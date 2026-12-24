@@ -22,7 +22,7 @@ final class PlannerStore {
 
     static var defaultURL: URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        return base.appendingPathComponent("Nook", isDirectory: true).appendingPathComponent("planner.json")
+        return base.appendingPathComponent("JobDone", isDirectory: true).appendingPathComponent("planner.json")
     }
 
     /// Set when planner.json existed but couldn't be read; the file was moved here untouched.
@@ -68,8 +68,14 @@ final class PlannerStore {
 
     // MARK: - Task views
 
-    func todayTasks(now: Date = Date()) -> [TaskItem] {
-        data.tasks.filter { !$0.done && $0.archivedAt == nil && $0.isDue(onOrBefore: now) }.sorted(by: Self.ordering)
+    /// The earliest finish time among open tasks, so a late task comes first until it is dealt with.
+    var nextDue: TaskItem? {
+        tasks.filter { $0.isOpen && $0.hasTime && $0.due != nil }.min { $0.due! < $1.due! }
+    }
+
+    /// `keeping` holds on to tasks that were just ticked, so their strike can be seen.
+    func todayTasks(now: Date = Date(), keeping: Set<TaskItem.ID> = []) -> [TaskItem] {
+        data.tasks.filter { (!$0.done || keeping.contains($0.id)) && $0.archivedAt == nil && $0.isDue(onOrBefore: now) }.sorted(by: Self.ordering)
     }
 
     func upcomingTasks(now: Date = Date()) -> [TaskItem] {

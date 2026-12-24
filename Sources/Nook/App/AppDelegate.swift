@@ -16,7 +16,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.panel = panel
         installTerminationSignals(saving: app.planner)
         if let aside = app.planner.quarantinedFile { warnUnreadable(aside) }
-        if let scene = DemoMode.scene { DemoMode.run(scene, app: app, panel: panel) }
+        if let scene = DemoMode.scene { DemoMode.run(scene, app: app, panel: panel) } else { app.settings.launchAtLoginOnFirstRun() }
+    }
+
+    /// A click on the Dock icon opens the panel, ready to type.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        app?.notch.open(capturing: true)
+        return false
     }
 
     private var signalSources: [DispatchSourceSignal] = []
@@ -38,7 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func warnUnreadable(_ aside: URL) {
         let alert = NSAlert()
-        alert.messageText = "Nook couldn't read its data file"
+        alert.messageText = "Job Done couldn't read its data file"
         alert.informativeText = "It was moved aside untouched as \(aside.lastPathComponent). Daily backups are in the Backups folder next to it."
         alert.addButton(withTitle: "Show in Finder")
         alert.addButton(withTitle: "OK")

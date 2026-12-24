@@ -24,10 +24,11 @@ final class AppDependencies {
         notch = NotchInteraction(settings: settings, focus: focus, agenda: agenda, geometry: geometry)
         dueWatcher = TaskDueWatcher(planner: planner)
         notifier = SystemNotifier(settings: settings, focus: focus, planner: planner, agenda: agenda, notch: notch)
-        notifier.isEnabled = DemoMode.scene == nil
+        notifier.isEnabled = false // alerts live in the notch only, so macOS never has to ask
         blocks = BlockWatcher(planner: planner, focus: focus, agenda: agenda, settings: settings)
         blocks.isEnabled = DemoMode.scene == nil
         notch.blocks = blocks
+        notch.dueWatcher = dueWatcher
 
         let settings = settings
         focus.autoStartBreaks = { settings.autoStartBreaks }
@@ -67,6 +68,7 @@ final class AppDependencies {
         // Notepad edits are written to the store on every keystroke; flush before the notepad switches day.
         planner.saveNow()
         workspace.refreshToday()
+        dueWatcher.check()
     }
 
     func inject(into view: some View) -> some View {

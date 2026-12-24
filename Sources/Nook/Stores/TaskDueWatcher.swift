@@ -1,19 +1,33 @@
 import Foundation
+import Observation
 
+@Observable
 final class TaskDueWatcher {
-    var onAlert: ((NotchAlert) -> Void)?
+    @ObservationIgnored var onAlert: ((NotchAlert) -> Void)?
 
     /// A longer silence than this between checks means the Mac slept (or the app was frozen).
     static let staleGap: TimeInterval = 120
 
-    private let planner: PlannerStore
-    private(set) var lastCheck: Date
-    private var ticker: Timer?
+    @ObservationIgnored private let planner: PlannerStore
+    @ObservationIgnored private(set) var lastCheck: Date
+    @ObservationIgnored private var ticker: Timer?
+    /// Only moves when that changes what is late, so an idle notch never redraws.
+    private var lateAsOf: Date
+
+    /// Open tasks past their finish time, longest late first. Read from the saved tasks every time,
+    /// so it survives sleep, quit and restart.
+    var late: [TaskItem] { late(at: lateAsOf) }
+
+    private func late(at now: Date) -> [TaskItem] {
+        planner.tasks.filter { $0.isOpen && $0.isOverdue(now: now) }
+            .sorted { ($0.due ?? .distantPast) < ($1.due ?? .distantPast) }
+    }
 
     init(planner: PlannerStore, startedAt: Date = Date()) {
         self.planner = planner
         lastCheck = startedAt
-        let timer = Timer(timeInterval: 20, repeats: true) { [weak self] _ in
+        lateAsOf = startedAt
+        let timer = Timer(timeInterval: 5, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.check() }
         }
         RunLoop.main.add(timer, forMode: .common)
@@ -23,9 +37,10 @@ final class TaskDueWatcher {
     func check(now: Date = Date()) {
         let previous = lastCheck
         lastCheck = now
+        if late(at: now) != late { lateAsOf = now }
         let due = planner.tasks.filter { task in
             guard task.isOpen, task.hasTime, let when = task.due else { return false }
-            return when > previous && when <= now
+            return when >= previous && when < now
         }
         guard !due.isEmpty else { return }
 

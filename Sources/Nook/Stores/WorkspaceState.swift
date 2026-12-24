@@ -1,5 +1,5 @@
 import Foundation
-import CoreGraphics
+import SwiftUI
 import Observation
 
 enum TaskScope: String, CaseIterable, Identifiable {
@@ -20,6 +20,10 @@ enum TaskScope: String, CaseIterable, Identifiable {
 /// UI state that must outlive the workspace views (they are destroyed whenever the panel isn't `.open`).
 @Observable
 final class WorkspaceState {
+    /// The add row's draft. Survives the panel closing.
+    var quickAdd = QuickAdd()
+    /// Tasks just ticked: they keep their row for a moment so the strike can be seen.
+    private(set) var finishing: Set<UUID> = []
     /// The task composer's draft (title, notes, chips, focus). Survives the panel closing.
     var composer = ComposerDraft()
     private(set) var isComposerOpen = false
@@ -92,10 +96,26 @@ final class WorkspaceState {
     /// Esc: closes whichever overlay is up (composer or focus picker). True when it closed one.
     @discardableResult
     func dismissOverlayIfOpen() -> Bool {
+        if quickAdd.editing != nil {
+            quickAdd = QuickAdd()
+            return true
+        }
         if dismissComposerIfOpen() { return true }
         guard isFocusPickerOpen else { return false }
         isFocusPickerOpen = false
         return true
+    }
+
+    /// Ticks a task off, or back on.
+    func tick(_ id: UUID, in planner: PlannerStore) {
+        let finished = planner.task(id)?.isOpen == true
+        planner.toggle(id)
+        guard finished else { return withAnimation(Motion.navigate) { _ = finishing.remove(id) } }
+        finishing.insert(id)
+        Task {
+            try? await Task.sleep(for: .milliseconds(1200))
+            withAnimation(Motion.navigate) { _ = finishing.remove(id) }
+        }
     }
 
     // MARK: Focus picker

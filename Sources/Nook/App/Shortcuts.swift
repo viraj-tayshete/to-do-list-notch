@@ -65,13 +65,16 @@ nonisolated enum GlobalAction: String, CaseIterable, Identifiable, Codable {
 
     var id: Self { self }
 
+    /// Focus is hidden, so its shortcut is neither registered nor listed.
+    static let visible = allCases.filter { $0 != .focus }
+
     var title: String {
         switch self {
-        case .toggle: "Open / close Nook"
+        case .toggle: "Open / close Job Done"
         case .newTask: "New task"
         case .pin: "Pin / unpin the panel"
         case .focus: "Start a focus (pick a task)"
-        case .moveHere: "Move Nook to the display under the mouse"
+        case .moveHere: "Move Job Done to the display under the mouse"
         }
     }
 
@@ -91,12 +94,11 @@ nonisolated enum GlobalAction: String, CaseIterable, Identifiable, Codable {
 /// Fixed keys while the panel is open, listed in Settings.
 enum PanelShortcuts {
     static let all: [(keys: String, title: String)] = [
-        ("⌘1  ⌘2  ⌘3  ⌘4", "Workspace / Focus / Day / Insights"),
+        ("⌘1  ⌘2  ⌘3", "Today / Week / Insights"),
         ("⌘N", "New task"),
-        ("⇥  ⇧⇥", "Next / previous field in the new-task card"),
-        ("↩  ⌥↩", "Add the task / add and start focusing"),
-        ("← →", "Previous / next day on the Day tab"),
-        ("esc", "Close the card, then the panel"),
+        ("⇥  ⇧⇥", "Next / previous field in the add row"),
+        ("↩", "Add the task"),
+        ("esc", "Close the panel"),
         ("⌘Z  ⇧⌘Z", "Undo / redo"),
     ]
 }

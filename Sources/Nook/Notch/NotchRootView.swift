@@ -11,13 +11,7 @@ struct NotchRootView: View {
         let radii = notch.layout.radii(for: state)
         let shape = NotchShape(topRadius: radii.top, bottomRadius: radii.bottom)
 
-        VStack(spacing: 10) {
-            panel(state: state, size: size, radii: radii, shape: shape)
-            if state == .open {
-                AreaSwitcher()
-                    .transition(.opacity.combined(with: .offset(y: -10)))
-            }
-        }
+        panel(state: state, size: size, radii: radii, shape: shape)
         // No notch to extend: closed and idle, Nook is only an invisible hover zone at the top center.
         .opacity(state == .closed && !notch.geometry.hasNotch && notch.liveActivity == nil ? 0 : 1)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -36,16 +30,26 @@ struct NotchRootView: View {
                 Color.clear.frame(height: notch.geometry.notchSize.height)
             }
             if state == .peek, let alert = notch.peekAlert {
-                PeekView(alert: alert) { notch.tapPeek(alert) }
-                    .id(alert.id)
-                    .transition(.reveal(delay: 0.08))
+                if notch.isDrop {
+                    DropView(alert: alert)
+                        .frame(width: size.width)
+                        .id(alert.id)
+                        .transition(.uncovered)
+                } else {
+                    PeekView(alert: alert) { notch.tapPeek(alert) }
+                        .id(alert.id)
+                        .transition(.reveal(delay: 0.08))
+                }
             }
             if state == .open {
                 ExpandedView()
                     .transition(.reveal(delay: 0.07))
             }
         }
-        .frame(width: size.width, height: size.height, alignment: .top)
+        .frame(width: size.width)
+        // The drop widens before it grows down; everything else moves both together.
+        .animation(notch.isDrop ? Motion.dropWidth : state == .open ? Motion.open : Motion.dropClose, value: notch.isDrop)
+        .frame(height: size.height, alignment: .top)
         .padding(.horizontal, radii.top)
         .background { NotchBackground(state: state, shape: shape, notchWidth: notch.geometry.notchSize.width, height: size.height) }
         .clipShape(shape)
@@ -66,25 +70,11 @@ struct AreaSwitcher: View {
     @Environment(NotchInteraction.self) private var notch
 
     var body: some View {
-        HStack(spacing: 4) {
-            ForEach(PanelArea.allCases) { area in
-                Button {
-                    notch.show(area)
-                } label: {
-                    Label(area.title, systemImage: area.symbol)
-                        .font(Typography.caption)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .foregroundStyle(notch.area == area ? Color.textPrimary : Color.textSecondary)
-                        .background(Capsule().fill(notch.area == area ? Color.surfaceRaised : .clear))
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
+        HStack(spacing: 2) {
+            ForEach(PanelArea.tabs) { area in
+                OvalTab(area.title, selected: notch.area == area, ink: .white) { notch.show(area) }
             }
         }
-        .padding(4)
-        .background(Capsule().fill(.black))
-        .overlay(Capsule().strokeBorder(Color.hairline))
     }
 }
 
@@ -96,12 +86,12 @@ struct ExpandedView: View {
     @Environment(AppSettings.self) private var settings
 
     var body: some View {
-        Group {
+        ZStack {
             switch notch.area {
-            case .workspace: WorkspaceView()
-            case .focus: FocusTabView()
-            case .day: DayView()
-            case .insights: InsightsView()
+            case .week: WeekView().transition(.blurFade)
+            case .insights: WeekProgressView().transition(.blurFade)
+            // Focus and Day are hidden.
+            case .workspace, .focus, .day: TodayView().transition(.blurFade)
             }
         }
         .padding(.horizontal, 14)

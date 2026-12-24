@@ -1,21 +1,16 @@
 #!/usr/bin/env bash
-# Builds build/Nook.app (universal if possible, ad-hoc signed).
+# Builds "Job Done.app" for this Mac's own chip (ad-hoc signed).
+# It is put together in the temp folder: iCloud tags apps on a synced Desktop, and codesign refuses the tags.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-APP=build/Nook.app
-if swift build -c release --arch arm64 --arch x86_64; then
-  BIN="$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)/Nook"
-  echo "Built universal binary (arm64 + x86_64)."
-else
-  echo "warning: universal build failed, falling back to the native architecture." >&2
-  swift build -c release
-  BIN="$(swift build -c release --show-bin-path)/Nook"
-fi
+APP="${TMPDIR:-/tmp}/job-done-build/Job Done.app"
+swift build -c release
+BIN="$(swift build -c release --show-bin-path)/Nook"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BIN" "$APP/Contents/MacOS/Nook"
+cp "$BIN" "$APP/Contents/MacOS/JobDone"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 
 # Icon (optional): skipped silently if generation fails.
@@ -32,5 +27,5 @@ rm -rf "$ICON_TMP"
 
 codesign --force --deep -s - --options runtime --entitlements Resources/Nook.entitlements "$APP"
 codesign --verify --deep "$APP" && echo "Signature OK (ad-hoc)."
-lipo -archs "$APP/Contents/MacOS/Nook" | sed 's/^/Architectures: /'
-echo "$PWD/$APP"
+lipo -archs "$APP/Contents/MacOS/JobDone" | sed 's/^/Architectures: /'
+echo "$APP"

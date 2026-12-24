@@ -73,7 +73,7 @@ private struct ColumnDivider: View {
 }
 
 /// The open panel's header lives in the strip beside the camera, which is otherwise empty:
-/// date on the left of the notch, pin / settings / quit on the right.
+/// date on the left of the notch, tabs / pin / settings on the right.
 struct NotchHeaderBar: View {
     @Environment(NotchInteraction.self) private var notch
     @Environment(\.openSettings) private var openSettings
@@ -82,25 +82,20 @@ struct NotchHeaderBar: View {
         let notchWidth = notch.geometry.notchSize.width
         HStack(spacing: 0) {
             TimelineView(.everyMinute) { context in
-                HStack(spacing: 7) {
-                    Text(context.date.formatted(.dateTime.weekday(.wide).day().month(.wide)))
-                        .font(Typography.title)
-                        .foregroundStyle(Color.textPrimary)
-                    Text(Self.greeting(for: context.date))
-                        .font(Typography.caption)
-                        .foregroundStyle(Color.textTertiary)
-                }
-                .lineLimit(1)
-                .minimumScaleFactor(0.85)
+                Text(context.date.formatted(.dateTime.weekday(.wide).day().month(.wide)))
+                    .font(Typography.caption)
+                    .foregroundStyle(Color.textPrimary)
+                    .lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             // Keep the camera area clear (plus a little breathing room).
             Color.clear.frame(width: notch.geometry.hasNotch ? notchWidth + 24 : 24)
             HStack(spacing: 2) {
-                icon(notch.isPinned ? "pin.fill" : "pin", tint: notch.isPinned ? .accent : .textSecondary,
+                AreaSwitcher()
+                icon(notch.isPinned ? "pin.fill" : "pin", tint: notch.isPinned ? .white : .textSecondary,
                      help: notch.isPinned ? "Unpin" : "Keep open") { notch.isPinned.toggle() }
                 icon("gearshape.fill", help: "Settings") { openSettings() }
-                icon("power", help: "Quit Nook") { NSApp.terminate(nil) }
+                    .padding(.trailing, -6) // the gear itself, not its hit area, meets the card's edge
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
         }

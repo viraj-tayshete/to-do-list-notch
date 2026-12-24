@@ -14,7 +14,7 @@ final class SettingsWindowController {
             let host = NSHostingController(rootView: app.inject(into: SettingsView()))
             host.sizingOptions = []
             let window = NSWindow(contentViewController: host)
-            window.title = "Nook Settings"
+            window.title = "Job Done Settings"
             window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
             window.contentMinSize = SettingsView.minSize
             window.setContentSize(SettingsView.minSize)
@@ -32,6 +32,9 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     case general, appearance, focus, keyboard, notifications, calendar, data, about
 
     var id: Self { self }
+
+    /// The rest belongs to hidden features, or would ask for a permission.
+    static let visible: [SettingsSection] = [.general, .keyboard, .data, .about]
 
     var title: String {
         switch self {
@@ -82,13 +85,13 @@ struct SettingsView: View {
     @AppStorage("settingsSection") private var stored = SettingsSection.general.rawValue
 
     private var section: SettingsSection {
-        fixedSection ?? SettingsSection(rawValue: stored) ?? .general
+        fixedSection ?? SettingsSection.visible.first { $0.rawValue == stored } ?? .general
     }
 
     var body: some View {
         HStack(spacing: 0) {
             List(selection: Binding(get: { section }, set: { if let new = $0 { stored = new.rawValue } })) {
-                ForEach(SettingsSection.allCases) { item in
+                ForEach(SettingsSection.visible) { item in
                     SidebarRow(section: item).tag(item)
                 }
             }
@@ -177,9 +180,17 @@ struct GeneralPage: View {
                 }
                 .pickerStyle(.segmented)
                 DisplayPicker()
-                Toggle("Show agenda in the workspace", isOn: $settings.showsAgenda)
+                Toggle("Play sounds", isOn: $settings.playsSounds)
             }
-            Section {
+        }
+        .formStyle(.grouped)
+        .onAppear { login.enabled = settings.launchAtLogin }
+    }
+
+    /// Hidden with the Day tab.
+    private var workingHours: some View {
+        @Bindable var settings = settings
+        return Section {
             Picker("Workday starts", selection: Binding(
                 get: { settings.workdayStart },
                 set: { settings.workdayStart = $0; if settings.workdayEnd <= $0 { settings.workdayEnd = min($0 + 60, 1440) } }
@@ -195,9 +206,6 @@ struct GeneralPage: View {
                 Text("Plan my day only fills time inside your working hours.")
                     .settingsFootnote()
             }
-        }
-        .formStyle(.grouped)
-        .onAppear { login.enabled = settings.launchAtLogin }
     }
 
     private static func clock(_ minutes: Int) -> String {
@@ -367,7 +375,7 @@ private struct DataPage: View {
 
     private func export() {
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = "nook-export.json"
+        panel.nameFieldStringValue = "job-done-export.json"
         panel.allowedContentTypes = [.json]
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
@@ -390,15 +398,15 @@ private struct AboutPage: View {
     var body: some View {
         VStack(spacing: 8) {
             Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 72, height: 72)
-            Text("Nook").font(.title.bold())
+            Text("Job Done").font(.title.bold())
             Text("Version \(version)").foregroundStyle(.secondary)
-            Text("A free, open-source notch planner.").multilineTextAlignment(.center)
-            Text("Made by Octavio Rocha").font(.callout).foregroundStyle(.secondary)
+            Text("A to-do list that lives in the notch.").multilineTextAlignment(.center)
+            Text("Built on Nook by Octavio Rocha").font(.callout).foregroundStyle(.secondary)
             HStack(spacing: 10) {
-                Button("GitHub") {
+                Button("Nook on GitHub") {
                     if let url = URL(string: "https://github.com/octavio1199/nook") { NSWorkspace.shared.open(url) }
                 }
-                Button("Quit Nook") { NSApp.terminate(nil) }
+                Button("Quit Job Done") { NSApp.terminate(nil) }
             }
             .padding(.top, 8)
         }
@@ -461,7 +469,7 @@ struct KeyboardPage: View {
     var body: some View {
         Form {
             Section {
-                ForEach(GlobalAction.allCases) { action in
+                ForEach(GlobalAction.visible) { action in
                     LabeledContent(action.title) {
                         HStack(spacing: 6) {
                             if hotKeys.unavailable.contains(action) {
@@ -499,7 +507,7 @@ struct KeyboardPage: View {
             } header: {
                 Text("Anywhere")
             } footer: {
-                Text("These work from any app, even when Nook is closed.")
+                Text("These work from any app, even when Job Done is closed.")
                     .settingsFootnote()
             }
             Section("While the panel is open") {
@@ -525,7 +533,7 @@ private struct DisplayPicker: View {
     var body: some View {
         @Bindable var settings = settings
         VStack(alignment: .leading, spacing: 4) {
-            Picker("Show Nook on", selection: $settings.displayChoice) {
+            Picker("Show Job Done on", selection: $settings.displayChoice) {
                 Text(automaticTitle).tag(DisplayChoice.automatic)
                 Text("Main display (menu bar)").tag(DisplayChoice.main)
                 Text("Active display").tag(DisplayChoice.activeDisplay)
@@ -556,10 +564,10 @@ private struct DisplayPicker: View {
     private var footnote: String {
         let shortcut = settings.shortcut(for: .moveHere).symbols
         switch settings.displayChoice {
-        case .activeDisplay: return "Nook moves to the display you're working on (where you last clicked or switched apps) whenever it's closed."
+        case .activeDisplay: return "Job Done moves to the display you're working on (where you last clicked or switched apps) whenever it's closed."
         case .display(let id) where !screens.items.contains(where: { $0.id == id }):
-            return "That display isn't connected, so Nook is on the automatic one until it comes back."
-        default: return "Without a notch, Nook sits at the top center, under the menu bar. \(shortcut) moves it to the display under the mouse."
+            return "That display isn't connected, so Job Done is on the automatic one until it comes back."
+        default: return "Without a notch, Job Done sits at the top center, under the menu bar. \(shortcut) moves it to the display under the mouse."
         }
     }
 }

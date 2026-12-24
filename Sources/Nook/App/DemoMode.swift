@@ -9,7 +9,43 @@ enum DemoMode {
         return args.indices.contains(index + 1) ? args[index + 1] : "open"
     }
 
+    /// `closed`, `strip`, `drop`, `drop-done`, `today`, `week` and `week-insights`: the views of Job Done.
+    private static let jobDoneScenes = ["closed", "strip", "drop", "drop-done", "today", "week", "week-insights"]
+
+    private static func makeJobDoneStore() -> PlannerStore {
+        let store = PlannerStore(url: nil)
+        let cal = Calendar.current
+        let now = Date()
+        func add(_ title: String, _ due: Date, _ minutes: Int, doneAfter: TimeInterval? = nil) {
+            var task = TaskItem(title: title, due: due, hasTime: true, done: doneAfter != nil, estimateMinutes: minutes)
+            task.completedAt = doneAfter.map { due.addingTimeInterval($0) }
+            store.add(task)
+        }
+        func on(_ day: Int, _ hour: Int, _ minute: Int = 0) -> Date {
+            let date = cal.date(byAdding: .day, value: day, to: now) ?? now
+            return cal.date(bySettingHour: hour, minute: minute, second: 0, of: date) ?? date
+        }
+        if scene != "closed" { add("Call mom", now.addingTimeInterval(-12 * 60 - 5), 10) }
+        guard scene == "today" || scene == "week" || scene == "week-insights" else { return store }
+        add("Prep slides for review", now.addingTimeInterval(19 * 60 + 44), 45)
+        add("Pay electricity bill", now.addingTimeInterval(95 * 60), 10)
+        add("Read 20 pages", now.addingTimeInterval(170 * 60), 30)
+        add("Send invoice", on(1, 10), 20)
+        add("Water the plants", on(1, 18), 20)
+        add("Haircut", on(2, 11, 30), 45)
+        add("Book flights", on(2, 17), 30)
+        add("Gym", on(3, 7, 30), 60)
+        for (day, counts) in [(6, (5, 4)), (5, (6, 5)), (4, (4, 3)), (3, (7, 6)), (2, (6, 5)), (1, (8, 7)), (0, (3, 3))] {
+            // Undone tasks of past days would all be late today, so only the Insights scene has them.
+            for index in 0..<(scene == "week-insights" ? counts.0 : counts.1) {
+                add("Task \(index)", on(-day, 9, index * 5), 20, doneAfter: index < counts.1 ? (index == 0 ? 1200 : -300) : nil)
+            }
+        }
+        return store
+    }
+
     static func makeStore() -> PlannerStore {
+        if let scene, jobDoneScenes.contains(scene) { return makeJobDoneStore() }
         let store = PlannerStore(url: nil)
         let now = Date()
         let cal = Calendar.current
@@ -53,6 +89,18 @@ enum DemoMode {
         Task {
             try? await Task.sleep(for: .milliseconds(600))
             switch scene {
+            case "closed", "strip":
+                break
+            case "drop", "drop-done":
+                app.notch.enqueue(NotchAlert(kind: .taskDue, symbol: "bell.fill", tint: .late, headline: "Call mom"))
+                guard scene == "drop-done", let task = app.dueWatcher.late.first else { break }
+                try? await Task.sleep(for: .seconds(1))
+                app.planner.toggle(task.id)
+                app.notch.finishDrop()
+            case "today", "week", "week-insights":
+                app.notch.open()
+                app.notch.isPinned = true
+                app.notch.show(scene == "today" ? .workspace : scene == "week" ? .week : .insights)
             case "peek":
                 app.notch.enqueue(NotchAlert(kind: .focusFinished, symbol: "checkmark.circle.fill", tint: .focus, headline: "Focus done", detail: "Take a break · 5 min"))
             case "break":
@@ -139,7 +187,8 @@ enum DemoMode {
             }
             let args = ProcessInfo.processInfo.arguments
             if let index = args.firstIndex(of: "--snapshot"), args.indices.contains(index + 1) {
-                try? await Task.sleep(for: .seconds(2))
+                // "drop-done" closes by itself 1.2 s after Done.
+                try? await Task.sleep(for: scene == "drop-done" ? .milliseconds(700) : .seconds(2))
                 panel.snapshot(to: URL(fileURLWithPath: args[index + 1]))
                 NSApp.terminate(nil)
             }

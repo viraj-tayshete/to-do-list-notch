@@ -1,6 +1,12 @@
 import SwiftUI
 
 struct LiveActivityWings: View {
+    /// As slim as the name allows; the right side needs room for "1h 05m late".
+    static func lateWidth(_ title: String, more: Int) -> CGFloat {
+        let name = PaperType.width(title, .systemFont(ofSize: 12, weight: .medium)) + 16 + 14 + 12 + (more > 0 ? 28 : 0)
+        return min(max(name, 100), NotchLayout.labeledWingWidth)
+    }
+
     let activity: LiveActivity
     let notchWidth: CGFloat
     let height: CGFloat
@@ -24,6 +30,22 @@ struct LiveActivityWings: View {
 
     @ViewBuilder private var leftWing: some View {
         switch activity {
+        case .late(let task, let more):
+            HStack(spacing: 7) {
+                Circle().fill(Color.late).frame(width: 7, height: 7)
+                Text(task.title)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Color.white.opacity(0.94))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                if more > 0 {
+                    Text("+\(more)")
+                        .font(.system(size: 12, weight: .medium))
+                        .monospacedDigit()
+                        .foregroundStyle(Color.textSecondary)
+                        .fixedSize()
+                }
+            }
         case .checkIn:
             Text("⏰ \(planner.task(focus.taskID)?.title ?? focus.label ?? "Focus")")
                 .font(.system(size: 11.5, weight: .medium))
@@ -86,6 +108,14 @@ struct LiveActivityWings: View {
 
     @ViewBuilder private var rightWing: some View {
         switch activity {
+        case .late(let task, _):
+            TimelineView(.periodic(from: task.due ?? .now, by: 60)) { context in
+                Text(TaskTime.late(context.date.timeIntervalSince(task.due ?? context.date)))
+                    .font(.system(size: 12, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(Color.late)
+                    .lineLimit(1)
+            }
         case .checkIn:
             HStack(spacing: 5) {
                 PulsingDot(tint: .focus)

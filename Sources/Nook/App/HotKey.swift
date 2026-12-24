@@ -62,7 +62,7 @@ final class HotKeyCenter {
         hotKeys.removeAll()
         guard !suspended else { return }
         var failed: Set<GlobalAction> = []
-        for (index, action) in GlobalAction.allCases.enumerated() {
+        for (index, action) in GlobalAction.visible.enumerated() {
             let shortcut = settings.shortcut(for: action)
             let hotKey = HotKey(shortcut, id: UInt32(index + 1)) { [weak self] in
                 MainActor.assumeIsolated { self?.handlers[action]?() }

@@ -6,7 +6,10 @@ import SwiftUI
 @Observable
 final class NotchInteraction {
     private(set) var state: NotchState = .closed {
-        didSet { onStateChange?(state) }
+        didSet {
+            isFinishingDrop = false
+            onStateChange?(state)
+        }
     }
 
     private(set) var peekAlert: NotchAlert?
@@ -46,6 +49,8 @@ final class NotchInteraction {
     @ObservationIgnored var onFeedback: ((NotchAlert) -> Void)?
     /// Source of the time block shown in the closed notch (set by `AppDependencies`).
     @ObservationIgnored weak var blocks: BlockWatcher?
+    /// Source of the late tasks behind the strip and the drop (set by `AppDependencies`).
+    @ObservationIgnored weak var dueWatcher: TaskDueWatcher?
     /// Asked first on Esc: a modal inside the panel (the task composer) returns true when it consumed the key.
     @ObservationIgnored var onEscape: (() -> Bool)?
     /// Sees every key first while the panel is open (the composer's Tab order and pickers, the
@@ -62,6 +67,12 @@ final class NotchInteraction {
     @ObservationIgnored private var hoverTask: Task<Void, Never>?
     @ObservationIgnored private var waitingForPointerExit = false
     @ObservationIgnored private var holdingPeek = false
+    /// The drop had its 10 seconds; from here only the pointer keeps it open.
+    @ObservationIgnored private var dropTimeUp = false
+    /// Done was pressed: the drop closes by itself once the strike has been seen.
+    @ObservationIgnored private var isFinishingDrop = false
+    /// The add row has the cursor and some text; a stray pointer must not close the panel on it.
+    @ObservationIgnored var isTyping = false
     @ObservationIgnored private var pointer: NSPoint?
     @ObservationIgnored private var buttonHeld = false
 
@@ -133,7 +144,8 @@ final class NotchInteraction {
     }
 
     var layout: NotchLayout {
-        NotchLayout(geometry: geometry, closedWings: wingWidth, peekHasActions: state == .peek && peekAlert?.hasActionRow == true)
+        NotchLayout(geometry: geometry, closedWings: wingWidth, peekHasActions: state == .peek && peekAlert?.hasActionRow == true,
+                    dropTitleWidth: isDrop ? DropView.titleWidth(peekAlert?.headline ?? "") : nil)
     }
 
     var wingWidth: CGFloat {
@@ -142,6 +154,7 @@ final class NotchInteraction {
         case .focus:
             focus.phase?.isBreak == true || focus.label?.isEmpty == false ? NotchLayout.labeledWingWidth : NotchLayout.wingWidth
         case .checkIn: NotchLayout.labeledWingWidth
+        case .late(let task, let more): LiveActivityWings.lateWidth(task.title, more: more)
         case .event: NotchLayout.wingWidth
         case .block: NotchLayout.labeledWingWidth
         }
@@ -150,6 +163,7 @@ final class NotchInteraction {
     /// What the closed notch shows beside the camera, if anything. On a display without a notch
     /// it shows as a pill in the middle of the menu bar.
     var liveActivity: LiveActivity? {
+        if let task = lateTasks.first { return .late(task, more: lateTasks.count - 1) }
         guard settings.showsLiveActivity else { return nil }
         if focus.awaitingDecision { return .checkIn }
         if focus.isActive { return .focus }
@@ -157,6 +171,11 @@ final class NotchInteraction {
         if let block = blocks?.currentBlock { return .block(block) }
         return nil
     }
+
+    var lateTasks: [TaskItem] { dueWatcher?.late ?? [] }
+
+    /// The peek is a late task's drop.
+    var isDrop: Bool { state == .peek && peekAlert?.kind == .taskDue && dueWatcher != nil }
 
     // MARK: - Pointer
 
@@ -172,25 +191,28 @@ final class NotchInteraction {
 
         switch state {
         case .peek:
+            guard !isFinishingDrop else { return }
+            let timed = isDrop && !dropTimeUp
             if inside {
                 guard !holdingPeek else { return }
                 holdingPeek = true
-                peekTask?.cancel()
+                if !timed { peekTask?.cancel() }
             } else if holdingPeek {
                 holdingPeek = false
-                dismissPeek(after: .seconds(1.5))
+                if !timed { dismissPeek(after: .seconds(1.5)) }
             }
         case .closed:
-            guard inside, settings.openMode == .hover else { return cancelHover() }
+            guard inside, settings.openMode == .hover || !lateTasks.isEmpty else { return cancelHover() }
             scheduleHover(after: .milliseconds(80)) { notch in
-                if notch.isPointerOver(notch.state) { notch.open() }
+                guard notch.state == .closed, notch.isPointerOver(.closed) else { return }
+                if notch.lateTasks.isEmpty { notch.open() } else { notch.showDrop(hovering: true) }
             }
         case .open:
             if holdUntilPointerReturns {
                 if inside { endHold() }
                 return cancelHover()
             }
-            guard !inside, !buttonHeld, !isPinned, menuDepth == 0 else { return cancelHover() }
+            guard !inside, !buttonHeld, !isPinned, !isTyping, menuDepth == 0 else { return cancelHover() }
             scheduleHover(after: .milliseconds(220)) { notch in
                 if !notch.isPointerOver(.open), !notch.buttonHeld { notch.close() }
             }
@@ -276,6 +298,8 @@ final class NotchInteraction {
             area = .workspace
             pendingCapture = true
             captureLeavesDetail = true
+            // Opened from the Dock or the keyboard, the pointer is elsewhere: wait for it.
+            holdUntilPointerReturns = true
             onNeedsKeyFocus?()
             captureRequest += 1
         }
@@ -353,7 +377,7 @@ final class NotchInteraction {
         guard area != self.area else { return }
         // Picking a tab by hand cancels the "go back after the focus" plan.
         areaBeforeFocus = nil
-        withAnimation(Motion.navigate) { self.area = area }
+        withAnimation(Motion.tab) { self.area = area }
     }
 
     func shiftDay(by delta: Int) {
@@ -372,10 +396,54 @@ final class NotchInteraction {
     // MARK: - Alerts
 
     func enqueue(_ alert: NotchAlert) {
+        if alert.kind == .taskDue, dueWatcher != nil { return enqueueDrop(alert) }
         onFeedback?(alert)
         if alert.kind == .taskCheckIn { pendingCheckIn = alert }
         queue(alert)
         if state == .closed { showNextPeek() }
+    }
+
+    /// Late tasks share one drop: another one joins the drop that is showing or waiting.
+    private func enqueueDrop(_ alert: NotchAlert) {
+        if isDrop, !isFinishingDrop { return startDropTimer() }
+        guard !queuedAlerts.contains(where: { $0.kind == .taskDue }) else { return }
+        queuedAlerts.append(alert)
+        if state == .closed { showNextPeek() }
+    }
+
+    /// Opens the notch on the task that has been late longest.
+    private func showDrop(hovering: Bool) {
+        guard let task = lateTasks.first else { return }
+        let alert = NotchAlert(kind: .taskDue, symbol: "bell.fill", tint: .late, headline: task.title, taskID: task.id)
+        if !hovering { onFeedback?(alert) }
+        withAnimation(Motion.drop) {
+            peekAlert = alert
+            state = .peek
+        }
+        holdingPeek = hovering
+        dropTimeUp = hovering
+        if hovering { peekTask?.cancel() } else { startDropTimer() }
+    }
+
+    /// About 10 seconds, or as long as the pointer is on it.
+    private func startDropTimer() {
+        dropTimeUp = false
+        peekTask?.cancel()
+        let clock = clock
+        peekTask = Task { [weak self] in
+            try? await clock.sleep(for: .seconds(10))
+            guard let self, !Task.isCancelled, isDrop else { return }
+            dropTimeUp = true
+            holdingPeek = isPointerOver(.peek)
+            if !holdingPeek { hidePeek(after: .zero) }
+        }
+    }
+
+    /// After Done: hold while the strike draws, then close whatever the pointer does.
+    func finishDrop() {
+        guard isDrop else { return }
+        hidePeek(after: .milliseconds(1200))
+        isFinishingDrop = true
     }
 
     /// Keeps at most `maxQueuedAlerts`; extras are folded into the last one as "+N more".
@@ -407,9 +475,13 @@ final class NotchInteraction {
     }
 
     private func showNextPeek() {
-        guard state == .closed, !queuedAlerts.isEmpty else { return }
+        guard state == .closed else { return }
+        // Whatever ran out while the panel was open may have been dealt with there.
+        if dueWatcher != nil, lateTasks.isEmpty { queuedAlerts.removeAll { $0.kind == .taskDue } }
+        guard !queuedAlerts.isEmpty else { return }
         let alert = queuedAlerts.removeFirst()
         if queuedAlerts.isEmpty { overflow = 0 }
+        if alert.kind == .taskDue, dueWatcher != nil { return showDrop(hovering: false) }
         withAnimation(Motion.peek) {
             peekAlert = alert
             state = .peek
@@ -436,7 +508,7 @@ final class NotchInteraction {
         peekTask = Task { [weak self] in
             try? await clock.sleep(for: delay)
             guard let self, !Task.isCancelled, state == .peek else { return }
-            withAnimation(Motion.close) { self.state = .closed }
+            withAnimation(isDrop ? Motion.dropClose : Motion.close) { self.state = .closed }
             try? await clock.sleep(for: .milliseconds(500))
             guard !Task.isCancelled else { return }
             showNextPeek()
@@ -455,10 +527,8 @@ final class NotchInteraction {
         case (_, true, "1"):
             show(.workspace)
         case (_, true, "2"):
-            show(.focus)
+            show(.week)
         case (_, true, "3"):
-            show(.day)
-        case (_, true, "4"):
             show(.insights)
         case (123, false, _) where area == .day && event.modifierFlags.intersection([.shift, .option, .control]).isEmpty:
             shiftDay(by: -1)
@@ -474,6 +544,8 @@ final class NotchInteraction {
 }
 
 enum LiveActivity: Equatable {
+    /// A task is past its finish time (the one late longest, and how many more). Stays until he acts.
+    case late(TaskItem, more: Int)
     case focus
     /// A task focus ran out and waits for +5 min / break / done.
     case checkIn
