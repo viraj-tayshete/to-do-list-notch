@@ -4,7 +4,7 @@ extension Color {
     static let paper = Color(red: 0xFB / 255, green: 0xFA / 255, blue: 0xF7 / 255)
     static let ink = Color(red: 0x1B / 255, green: 0x1B / 255, blue: 0x1B / 255)
     static let inkSoft = Color(red: 0x6D / 255, green: 0x6A / 255, blue: 0x64 / 255)
-    /// Only lateness and the finishing strike.
+    /// Only lateness, the finishing strike and the priority dot.
     static let late = Color(red: 0xD9 / 255, green: 0x26 / 255, blue: 0x1C / 255)
     static let noteYellow = Color(red: 0xFB / 255, green: 0xF2 / 255, blue: 0xA7 / 255)
     static let notePink = Color(red: 0xF8 / 255, green: 0xD4 / 255, blue: 0xDC / 255)
@@ -16,6 +16,8 @@ enum PaperType {
     static let title = Font.system(size: 20, weight: .medium, design: .serif)
     static let titleFont = serif(20)
     static let body = Font.system(size: 13)
+    /// A priority task's name.
+    static let bodyBold = Font.system(size: 13, weight: .bold)
     static let small = Font.system(size: 11, weight: .medium)
 
     /// New York, for measuring.
@@ -216,6 +218,36 @@ struct TickBox: View {
         .buttonStyle(.plain)
         .accessibilityLabel(done ? "Mark not done" : "Done")
     }
+}
+
+/// The red dot beside a priority task.
+struct PriorityDot: View {
+    static let size: CGFloat = 7
+
+    var body: some View {
+        Circle().fill(Color.late).frame(width: Self.size, height: Self.size)
+            .accessibilityLabel("Priority")
+    }
+}
+
+/// The flag that shows while the pointer is on a task.
+struct PriorityFlag: View {
+    let on: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: on ? "flag.fill" : "flag")
+                .font(PaperType.small)
+                .foregroundStyle(on ? Color.late : Color.inkSoft)
+                .contentShape(Rectangle().inset(by: -4))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Self.label(on: on))
+        .help(Self.label(on: on))
+    }
+
+    static func label(on: Bool) -> String { on ? "Remove priority" : "Make priority" }
 }
 
 /// Filled ink button on paper.

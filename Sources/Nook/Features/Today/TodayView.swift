@@ -79,10 +79,12 @@ private struct TaskLine: View {
     var body: some View {
         let late = task.isOpen && task.isOverdue(now: now)
         let justDone = workspace.finishing.contains(task.id)
+        let priority = task.isPriority && (!task.done || justDone)
         HStack(spacing: 10) {
             TickBox(done: task.done) { workspace.tick(task.id, in: planner) }
+            if priority { PriorityDot().padding(.trailing, -3) }
             Text(task.title)
-                .font(PaperType.body)
+                .font(priority ? PaperType.bodyBold : PaperType.body)
                 .foregroundStyle(task.done && !justDone ? Color.inkSoft : Color.ink)
                 .lineLimit(1)
                 .struck(task.done, color: justDone ? .late : .inkSoft, width: justDone ? 1.8 : 1)
@@ -91,6 +93,7 @@ private struct TaskLine: View {
                 .help(task.title)
             Spacer(minLength: 8)
             if hovering, !task.done {
+                PriorityFlag(on: task.isPriority) { TaskActions.togglePriority(task.id, in: planner) }
                 Button {
                     withAnimation(Motion.navigate) { planner.archive(task.id) }
                     workspace.toaster.show("Removed", task.title, symbol: "trash")
@@ -123,6 +126,11 @@ private struct TaskLine: View {
         .frame(height: 36)
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
+        .contextMenu {
+            if !task.done {
+                Button(PriorityFlag.label(on: task.isPriority)) { TaskActions.togglePriority(task.id, in: planner) }
+            }
+        }
     }
 }
 
@@ -158,7 +166,11 @@ private struct NextCard: View {
         let left = due.timeIntervalSince(now)
         return VStack(alignment: .leading, spacing: 6) {
             Text(left >= 0 ? "Next due" : "Late").font(PaperType.small).foregroundStyle(Color.inkSoft)
-            StruckTitle(title: task.title, done: task.done, font: PaperType.titleFont, width: Self.width - 32, limit: 4, strike: 2.2)
+            HStack(alignment: .firstTextBaseline, spacing: 7) {
+                if task.isPriority { PriorityDot().alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 6 } }
+                StruckTitle(title: task.title, done: task.done, font: PaperType.titleFont,
+                            width: Self.width - 32 - (task.isPriority ? PriorityDot.size + 7 : 0), limit: 4, strike: 2.2)
+            }
             Spacer(minLength: 0)
             Text(left >= 0 ? "\(Self.countdown(left)) left" : TaskTime.late(-left))
                 .font(.system(size: 20, weight: .medium)).monospacedDigit()
@@ -215,7 +227,7 @@ extension Date {
 // MARK: - Add row
 
 /// [ What needs doing?                            ]
-/// [ 20 min ] [ Today ] [ by 5:40 pm ]      ( Add )
+/// [ 20 min ] [ Today ] [ by 5:40 pm ] [ Priority ]  ( Add )
 ///
 /// The text has the full width and grows to three lines before it scrolls.
 private struct AddRow: View {
@@ -269,6 +281,7 @@ private struct AddRow: View {
                     .font(PaperType.small)
                     .modifier(FieldBox(active: field == .finish))
                     .frame(width: 128)
+                    priorityButton
                     Spacer(minLength: 0)
                     InkButton(workspace.quickAdd.editing == nil ? "Add" : "Save", action: submit)
                 }
@@ -301,6 +314,22 @@ private struct AddRow: View {
             .monospacedDigit()
             .accessibilityLabel(label)
             .accessibilityValue(value)
+    }
+
+    private var priorityButton: some View {
+        let on = workspace.quickAdd.isPriority(in: planner)
+        return Button { workspace.quickAdd.togglePriority(in: planner) } label: {
+            HStack(spacing: 5) {
+                if on { PriorityDot() } else { Circle().strokeBorder(Color.inkSoft, lineWidth: 1).frame(width: PriorityDot.size, height: PriorityDot.size) }
+                Text("Priority").foregroundStyle(on ? Color.ink : Color.inkSoft).fixedSize()
+            }
+            .font(PaperType.small)
+            .modifier(FieldBox(active: on))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Priority")
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .help(PriorityFlag.label(on: on))
     }
 
     /// Which day. The whole box opens the menu.

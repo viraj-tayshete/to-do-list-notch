@@ -13,6 +13,8 @@ struct QuickAdd: Equatable {
     private(set) var day: Date?
     /// nil: what the title says ("tomorrow 6pm"), else now + how long.
     private(set) var finish: Date?
+    /// nil: what the title says (`!high`), else what the task being changed already is.
+    private(set) var priority: Bool?
     /// The task being changed, when the row was opened from the list.
     private(set) var editing: TaskItem.ID?
 
@@ -27,6 +29,13 @@ struct QuickAdd: Equatable {
     }
 
     mutating func setMinutes(_ value: Int) { minutes = value }
+
+    /// What the priority button shows.
+    func isPriority(in planner: PlannerStore) -> Bool {
+        priority ?? (preview().isPriority || planner.task(editing)?.isPriority == true)
+    }
+
+    mutating func togglePriority(in planner: PlannerStore) { priority = !isPriority(in: planner) }
 
     /// Moves to another day at the same time. A time that has already passed there is dropped.
     mutating func setDay(_ value: Date, now: Date = Date(), calendar: Calendar = .current) {
@@ -70,6 +79,7 @@ struct QuickAdd: Equatable {
     private func resolve(_ parsed: TaskItem, now: Date, calendar: Calendar) -> TaskItem {
         var task = parsed
         task.estimateMinutes = minutes ?? parsed.estimateMinutes ?? Self.defaultMinutes
+        if let priority { task.priority = priority ? .high : .none }
         let day = pickedDay(now: now, calendar: calendar)
         if let finish, finish > now || editing != nil {
             task.due = finish
@@ -90,6 +100,7 @@ struct QuickAdd: Equatable {
             task.due = first.due
             task.hasTime = true
             task.estimateMinutes = first.estimateMinutes
+            if priority != nil || first.priority != .none { task.priority = first.priority }
             planner.update(task)
         } else {
             planner.add(tasks)

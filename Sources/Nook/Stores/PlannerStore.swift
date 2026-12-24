@@ -87,7 +87,8 @@ final class PlannerStore {
         Array(data.tasks.filter { $0.done && $0.archivedAt == nil }.sorted { ($0.completedAt ?? .distantPast) > ($1.completedAt ?? .distantPast) }.prefix(limit))
     }
 
-    private static func ordering(_ a: TaskItem, _ b: TaskItem) -> Bool {
+    /// Priority first, then the earliest finish time.
+    static func ordering(_ a: TaskItem, _ b: TaskItem) -> Bool {
         if a.priority != b.priority { return a.priority > b.priority }
         if a.hasTime != b.hasTime { return a.hasTime }
         if a.hasTime, let da = a.due, let db = b.due, da != db { return da < db }

@@ -11,6 +11,11 @@
 - A draft left open past its time no longer adds a task that is already late.
 - Adding to another day says where the task went, with Undo.
 
+### Priority
+- **Make any task a priority**: the Priority button in the add row, the flag that shows when you point at a task, or a right-click. `!high` in the title still works.
+- Priority tasks come first in Today and in every day of the Week, in bold with a red dot.
+- Changing a task no longer ignores a `!high` typed into its name.
+
 ## 0.3.0 (2026-10-23)
 
 ### Focus

@@ -51,6 +51,11 @@ enum TaskActions {
         planner.update(updated)
     }
 
+    static func togglePriority(_ id: TaskItem.ID, in planner: PlannerStore) {
+        guard let task = planner.task(id) else { return }
+        withAnimation(Motion.navigate) { setPriority(task, task.isPriority ? .none : .high, in: planner) }
+    }
+
     static func setEstimate(_ task: TaskItem, _ minutes: Int?, in planner: PlannerStore) {
         var updated = task
         updated.estimateMinutes = minutes

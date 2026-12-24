@@ -52,6 +52,8 @@ struct TaskItem: Identifiable, Codable, Equatable, Hashable {
 
 extension TaskItem {
     var isOpen: Bool { !done && archivedAt == nil }
+    /// Leads its list, in bold with a red dot.
+    var isPriority: Bool { priority == .high }
 
     /// Done and total sub-tasks, nil without any.
     var subtaskProgress: (done: Int, total: Int)? {

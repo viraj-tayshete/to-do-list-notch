@@ -11,6 +11,7 @@ struct WeekView: View {
     @Environment(WorkspaceState.self) private var workspace
     @LocalState private var page = 0
     @LocalState private var drag: Drag?
+    @LocalState private var hovered: TaskItem.ID?
 
     private static let columns = 4
     private static let spacing: CGFloat = 10
@@ -74,7 +75,7 @@ struct WeekView: View {
             : planner.tasks.filter { task in
                 (task.isOpen || workspace.finishing.contains(task.id)) && task.due.map { calendar.isDate($0, inSameDayAs: day) } == true
             }
-        return list.sorted { ($0.due ?? .distantFuture, $0.order) < ($1.due ?? .distantFuture, $1.order) }
+        return list.sorted(by: PlannerStore.ordering)
     }
 
     private func column(_ day: Date, now: Date, targeted: Bool, width: CGFloat, days: [Date], height: CGFloat) -> some View {
@@ -118,9 +119,13 @@ struct WeekView: View {
         return HStack(alignment: .firstTextBaseline, spacing: 8) {
             TickBox(done: task.done) { workspace.tick(task.id, in: planner) }
                 .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4.5 }
+            if task.isPriority {
+                PriorityDot().padding(.trailing, -2).alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4.5 }
+            }
             VStack(alignment: .leading, spacing: 2) {
-                // The card's margins (28), the tick box and its gap (24), and room for the strike's end.
-                StruckTitle(title: task.title, done: task.done, font: .systemFont(ofSize: 13), width: width - 28 - 24 - 4)
+                // The card's margins (28), the tick box and its gap (24), the dot and its gap, and room for the strike's end.
+                StruckTitle(title: task.title, done: task.done, font: .systemFont(ofSize: 13, weight: task.isPriority ? .bold : .regular),
+                            width: width - 28 - 24 - 4 - (task.isPriority ? PriorityDot.size + 6 : 0))
                 if let due = task.due, task.hasTime {
                     Text(late ? TaskTime.late(now.timeIntervalSince(due)) : due.clockText)
                         .font(PaperType.small).monospacedDigit()
@@ -131,13 +136,27 @@ struct WeekView: View {
         }
         .padding(.vertical, 7)
         .contentShape(Rectangle())
+        .overlay(alignment: .bottomTrailing) {
+            if hovered == task.id, drag == nil, !task.done {
+                PriorityFlag(on: task.isPriority) { TaskActions.togglePriority(task.id, in: planner) }.padding(.bottom, 8)
+            }
+        }
+        .onHover { inside in
+            if inside { hovered = task.id } else if hovered == task.id { hovered = nil }
+        }
+        .contextMenu {
+            if !task.done {
+                Button(PriorityFlag.label(on: task.isPriority)) { TaskActions.togglePriority(task.id, in: planner) }
+            }
+        }
     }
 
     /// The lifted row: a raised chip that follows the pointer.
     private func chip(_ task: TaskItem, width: CGFloat) -> some View {
         HStack(spacing: 8) {
             Circle().strokeBorder(Color.ink, lineWidth: 1.2).frame(width: 16, height: 16)
-            Text(task.title).font(PaperType.body).foregroundStyle(Color.ink).lineLimit(1)
+            if task.isPriority { PriorityDot() }
+            Text(task.title).font(task.isPriority ? PaperType.bodyBold : PaperType.body).foregroundStyle(Color.ink).lineLimit(1)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 10)
