@@ -256,7 +256,7 @@ final class SystemNotifier: NSObject, UNUserNotificationCenterDelegate {
             }
             guard authorization == .authorized else { return }
             let content = UNMutableNotificationContent()
-            content.title = "Nook notifications work"
+            content.title = "To Do List notifications work"
             content.body = "You'll see focus check-ins, due tasks and meetings here."
             if settings.playsSounds { content.sound = .default }
             try? await center.add(UNNotificationRequest(identifier: NotificationID.test, content: content, trigger: nil))

@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Packages build/Nook.app into build/Nook.dmg with a drag-to-Applications window.
+# Packages "To Do List.app" into ToDoList.dmg with a drag-to-Applications window.
 # Run scripts/bundle.sh first.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-APP=build/Nook.app
-DMG=build/Nook.dmg
-VOL=Nook
+OUT="${TMPDIR:-/tmp}/job-done-build"
+APP="$OUT/To Do List.app"
+DMG="$OUT/ToDoList.dmg"
+VOL="To Do List"
 [ -d "$APP" ] || { echo "error: $APP not found, run scripts/bundle.sh first" >&2; exit 1; }
 
 WORK="$(mktemp -d)"
@@ -42,7 +43,7 @@ tell application "Finder"
     set icon size of o to 112
     set text size of o to 13
     set background picture of o to (POSIX file "$WORK/mnt/.background/background.tiff" as alias)
-    set position of item "Nook.app" of w to {180, 200}
+    set position of item "To Do List.app" of w to {180, 200}
     set position of item "Applications" of w to {480, 200}
     set bounds of w to {200, 120, 860, 548}
     update d without registering applications
@@ -59,4 +60,4 @@ sync
 hdiutil detach -quiet "$WORK/mnt"
 rm -f "$DMG"
 hdiutil convert -quiet "$WORK/rw.dmg" -format UDZO -imagekey zlib-level=9 -o "$DMG"
-echo "$PWD/$DMG"
+echo "$DMG"

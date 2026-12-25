@@ -338,7 +338,7 @@ private struct CalendarPage: View {
             } header: {
                 Text("Alerts")
             } footer: {
-                Text("Nook only reads your calendar. It never creates or changes events.")
+                Text("To Do List only reads your calendar. It never creates or changes events.")
                     .settingsFootnote()
             }
         }

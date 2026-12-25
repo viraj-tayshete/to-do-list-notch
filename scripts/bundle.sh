@@ -1,16 +1,22 @@
 #!/usr/bin/env bash
-# Builds "To Do List.app" for this Mac's own chip (ad-hoc signed).
+# Builds "To Do List.app" for Apple silicon and Intel Macs (ad-hoc signed).
 # It is put together in the temp folder: iCloud tags apps on a synced Desktop, and codesign refuses the tags.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 APP="${TMPDIR:-/tmp}/job-done-build/To Do List.app"
-swift build -c release
-BIN="$(swift build -c release --show-bin-path)/Nook"
+# One build per chip, joined with lipo: `swift build --arch a --arch b` needs full Xcode.
+# Each build is copied aside at once, since both can land in the same folder.
+SLICES="$(mktemp -d)"
+trap 'rm -rf "$SLICES"' EXIT
+for arch in arm64 x86_64; do
+  swift build -c release --triple "$arch-apple-macosx14.0"
+  cp "$(swift build -c release --triple "$arch-apple-macosx14.0" --show-bin-path)/Nook" "$SLICES/$arch"
+done
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BIN" "$APP/Contents/MacOS/JobDone"
+lipo -create "$SLICES/arm64" "$SLICES/x86_64" -output "$APP/Contents/MacOS/JobDone"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 
 # Icon (optional): skipped silently if generation fails.

@@ -24,8 +24,13 @@ func text(_ string: String, size font: Double, weight: NSFont.Weight, alpha: Dou
     let s = NSAttributedString(string: string, attributes: attrs)
     s.draw(at: NSPoint(x: (rect.width - s.size().width) / 2, y: y * scale))
 }
-text("Drag Nook to Applications", size: 17, weight: .semibold, alpha: 0.85, y: 312)
+text("Drag To Do List to Applications", size: 17, weight: .semibold, alpha: 0.85, y: 312)
 text("Then hover the notch or press ⌥⌘N", size: 12, weight: .regular, alpha: 0.5, y: 290)
+
+// The app is not notarized, so say what to do before macOS blocks it.
+text("First time only: macOS will block the app", size: 13, weight: .semibold, alpha: 0.85, y: 78)
+text("1. Open it once, then close the warning with Done.", size: 12, weight: .regular, alpha: 0.65, y: 56)
+text("2. System Settings → Privacy & Security → Open Anyway.", size: 12, weight: .regular, alpha: 0.65, y: 38)
 
 // Arrow between the two icons (icons sit at y = 200 from the top, x = 180 and 480).
 let accent = NSColor(red: 1.0, green: 0.62, blue: 0.24, alpha: 1)
