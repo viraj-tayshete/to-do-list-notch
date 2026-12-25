@@ -60,4 +60,10 @@ sync
 hdiutil detach -quiet "$WORK/mnt"
 rm -f "$DMG"
 hdiutil convert -quiet "$WORK/rw.dmg" -format UDZO -imagekey zlib-level=9 -o "$DMG"
+
+# Pop-up shown when the DMG is opened: warns about the first-launch block.
+python3 scripts/make-dmg-notice.py "$WORK/notice.plist"
+hdiutil udifrez -quiet -xml "$WORK/notice.plist" "" "$DMG"
+hdiutil imageinfo "$DMG" 2>/dev/null | grep -q "Software License Agreement: true" \
+  || { echo "error: the first-launch notice was not added to $DMG" >&2; exit 1; }
 echo "$DMG"

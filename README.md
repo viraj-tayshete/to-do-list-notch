@@ -8,7 +8,7 @@ A free to-do list for macOS that lives in the notch. Hover the notch, or press *
 
 Works on macOS 14 or later, on Apple silicon and Intel Macs.
 
-1. Open the downloaded `ToDoList.dmg`.
+1. Open the downloaded `ToDoList.dmg`. Read the message that appears and click **Got It**.
 2. Drag **To Do List** onto **Applications**.
 3. Open it from Applications and follow the first-time step below.
 
